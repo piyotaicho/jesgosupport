@@ -8,6 +8,7 @@
     <script>
         let plugin = undefined
         let setterPlugin = false
+        let testDocuments = []
 
         async function loadPlugin() {
             plugin = await import('../dist/jesgo-supporttool-runtime.js')
@@ -23,26 +24,94 @@
             }
         }
 
+        async function loadTestData(event) {
+            const file = event.target.files?.[0]
+            if (!file) {
+                return
+            }
+
+            try {
+                const source = await file.text()
+                const documents = parseTestData(source)
+                document.getElementById('dummy-document').value = JSON.stringify(documents, '', '  ')
+                updateTestDataStatus(`${file.name}: ${documents.length} 症例を読み込みました.`)
+            } catch (error) {
+                updateTestDataStatus(`JSONの読み込みに失敗しました: ${error.message}`)
+                document.getElementById('execute-button').disabled = false
+            }
+        }
+
+        function parseTestData(source) {
+            const documents = JSON.parse(source)
+            if (!Array.isArray(documents)) {
+                throw new Error('配列形式のAPI出力データを指定してください。')
+            }
+            if (documents.some(item => !item || !Array.isArray(item.documentList))) {
+                throw new Error('documentListを含むpulledDocument配列ではありません。')
+            }
+
+            testDocuments = documents
+            document.getElementById('execute-button').disabled = false
+            return documents
+        }
+
+        function updateTestDataStatus(message) {
+            document.getElementById('test-data-status').innerText = message
+        }
+
         async function executePlugin() {
-            if (plugin) {
-                const dummyAPI = async (value, flag) => {
+            if (!plugin) {
+                return
+            }
+
+            const button = document.getElementById('execute-button')
+            button.disabled = true
+
+            try {
+                parseTestData(document.getElementById('dummy-document').value)
+
+                // Jesgo-exporterの出力にはcase_idが無いため、テスト用のcase_idを付与する。
+                const caseMap = new Map(testDocuments.map((document, index) => [index + 1, document]))
+                const initialData = [...caseMap].map(([caseId]) => ({
+                    case_id: caseId,
+                    document_id: 0,
+                    schema_id: '',
+                    document: {}
+                }))
+                const setterResults = []
+                let getterCallCount = 0
+
+                const dummyAPI = async (value, getter) => {
+                    if (getter === true) {
+                        const caseIds = value.caseList?.map(item => item.case_id) || []
+                        const response = caseIds.map(caseId => caseMap.get(caseId)).filter(Boolean)
+                        getterCallCount++
+                        updateTestDataStatus(`getter API mock: ${getterCallCount}/${caseMap.size} 症例 (${caseIds.join(', ')})`)
+
+                        // handlerのawaitを使った逐次取得に近づけるため、毎回1tick待つ。
+                        await new Promise(resolve => setTimeout(resolve, 0))
+                        return JSON.stringify(response)
+                    }
+
                     if (setterPlugin) {
-                        if (flag === undefined || flag === false) {
-                            // setter
-                            document.getElementById('setter').value = JSON.stringify(value, '', '  ')
-                        } else {
-                            // getter
-                            return document.getElementById('dummy-document').value
-                        }
-                    } else {
-                        return document.getElementById('dummy-document').value
+                        const updates = Array.isArray(value) ? value : [value]
+                        setterResults.push(...updates)
+                        document.getElementById('setter').value = JSON.stringify(setterResults, '', '  ')
                     }
                 }
 
-                const result = await plugin.main({caseList: []}, dummyAPI)
+                document.getElementById('setter').value = ''
+                document.getElementById('result').value = ''
+                const result = await plugin.main(initialData, dummyAPI)
 
                 console.dir(result)
                 document.getElementById('result').value = JSON.stringify(result, '', '  ')
+                updateTestDataStatus(`処理完了: getter ${getterCallCount}/${caseMap.size} 症例, setter ${setterResults.length} 件`)
+            } catch (error) {
+                console.error(error)
+                updateTestDataStatus(`実行に失敗しました: ${error.message}`)
+            } finally {
+                button.disabled = false
             }
         }
     </script>
@@ -55,18 +124,24 @@
     <pre id="init-result"></pre>
 
     <h2>ダミードキュメント(JSON)</h2>
+    <div class="mb-2">
+        <label for="test-data-file" class="form-label">jesgo-exporter.tsが出力したJSONを選択</label>
+        <input id="test-data-file" class="form-control" type="file" accept="application/json,.json">
+        <div class="form-text">例: data (2).json</div>
+    </div>
+    <p id="test-data-status">テストデータをファイルから読み込むか、下のテキストエリアへ貼り付けてください。</p>
     <textarea id="dummy-document" cols="80" rows="10"></textarea>
     <button id="execute-button" disabled type="button" class="btn btn-primary" onclick="executePlugin()">プラグイン実行</button>
-    <h2>実行結果(return)</h2>
+    <h2>実行結果(return) - getter</h2>
     <textarea id="result" cols="80" rows="10"></textarea>
-    <h2>実行結果(API)</h2>
+    <h2>実行結果(API) - setter</h2>
     <textarea id="setter" cols="80" rows="10"></textarea>
 </body>
 <script>
     loadPlugin().then( _ => {
         if (plugin) {
-            const button = document.getElementById('execute-button')
-            button.disabled = false
+            document.getElementById('execute-button').disabled = false
+            document.getElementById('test-data-file').addEventListener('change', loadTestData)
         }
     })
 </script>

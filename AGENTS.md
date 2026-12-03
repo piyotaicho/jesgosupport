@@ -181,3 +181,10 @@ viteではimportで動作するプラグインをうまく生成できないた�
 - JSONPathの戻り値は型ライブラリ上`unknown`となるため、エラー登録で使用するdocumentIdは`number[]`へ明示キャストする。
 - 修正後、`npm run plugin:build`は全プラグインbundleとともに成功する。
 
+## runtime-test.html API mock
+
+- [jesgo-plugin/test/runtime-test.html](jesgo-plugin/test/runtime-test.html)では、`jesgo-exporter.ts`が出力した症例配列をファイル入力またはJSON貼り付けで読み込める。
+- ブラウザーからローカル絶対パスを自動読込できないため、外部に用意した`data (2).json`はユーザーがファイル選択で指定する。
+- exporter出力に含まれない`case_id`はテスト側で1始まりの値を付与し、API mockのgetterは要求された症例だけを順次返す。
+- setter APIの更新結果は呼び出しごとに蓄積し、最終的な書き戻し内容を画面へ表示する。getterには1tickの待機を入れ、逐次API呼び出しの状態遷移を再現する。
+
