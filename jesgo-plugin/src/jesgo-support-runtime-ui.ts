@@ -21,7 +21,7 @@ export const dialogHTML = `
           <select id="plugin-selection-mode" class="form-control">
               <option value="loadscript" selected>スクリプトファイルを指定して実行</option>
               <hr style="padding-top: 0.5rem; padding-bottom: 0.5rem;"/>
-            <optgroup label="2025年症例腫瘍登録用CSV出力">
+              <optgroup label="2025年症例腫瘍登録用CSV出力">
                 <option value="CC">子宮頸がん</option>
                 <option value="EM">子宮体がん</option>
                 <option value="OV">卵巣がん</option>
@@ -52,7 +52,7 @@ export const dialogHTML = `
       </div>
       <div style="width: 90%; text-align: center; margin-bottom: 0.6rem;">
           <div class="progress">
-              <div class="progress-bar" role="progressbar" id="plugin-progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="0">処理中</div>
+              <div class="progress-bar" role="progressbar" id="plugin-progressbar" style="width: 0%; display: hidden;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="0">処理中</div>
           </div>
       </div>
       <div style="width: 90%; text-align: center; margin-bottom: 0.6rem;">

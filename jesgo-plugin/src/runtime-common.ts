@@ -7,7 +7,7 @@ import { WorkerProcessor, WorkerProgress } from '../../src/utils/workerProcessor
 import { LogicRuleSet, configObject, fileRuleSetV1, processorOutput } from '../../src/utils/types'
 import { parseJesgo, queryDocument, userDownload } from '../../src/utils/utilities'
 
-export const runtimeVersion = '1.2.0'
+export const runtimeVersion = '1.2.1'
 export const runtimeCredit = `Version ${runtimeVersion}(${processorVersion}) Copyright &copy; 2023-2026 by P4mohnet`
 const pluginRuntimeEventName = 'jesgo-support-runtime'
 
@@ -28,6 +28,10 @@ export function verbose (message = '', item:unknown) {
   console.dir(item)
 }
 
+/**
+ * webWorker(processor)からの進捗や結果を通知する
+ * @param payload
+ */
 function emitRuntimeEvent (payload: runtimeEventPayload): void {
   document.dispatchEvent(new CustomEvent(pluginRuntimeEventName, { detail: payload }))
 }
@@ -74,6 +78,9 @@ export async function loadJSONfile (): Promise<string> {
 /**
  * saveCSV dataURLを使ってファイルにダウンロードさせる(CSV専用)
  * @param data CSVテーブルの2次元配列
+ * @param offset CSVの先頭に追加する空行の数
+ * @param filename ダウンロードの際に使用するファイル名
+ * @param csvSJIS trueの場合はShift_JISで出力、falseの場合はUTF-8で出力
  */
 export function saveCSV (data:unknown[], offset = 0, filename = 'JESGO出力データ.csv', csvSJIS = true) {
   if (data && Array.isArray(data) && data.length > 0) {
@@ -94,6 +101,7 @@ export function saveCSV (data:unknown[], offset = 0, filename = 'JESGO出力デ�
       }
     }
 
+    // CSVをダウンロード
     userDownload(
       papaUnparse(
         offsettedData,
@@ -123,8 +131,13 @@ export function saveCSV (data:unknown[], offset = 0, filename = 'JESGO出力デ�
  *
  * 進捗/結果は CustomEvent('jesgo-support-runtime') でも通知される.
  */
-export async function handler (data: setterPluginArgument[], scriptGetter: () => Promise<unknown>, dialogHTMLsource: string, getterAPIcall?: (arg: getterPluginArgument) => string): Promise<updateDocument[]|undefined> {
-  console.info(`JESGO support tool plugin common interface ${runtimeCredit}`)
+export async function handler (
+  data: setterPluginArgument[],
+  scriptGetter: () => Promise<unknown>,
+  dialogHTMLsource: string,
+  getterAPIcall?: (arg: getterPluginArgument) => string
+): Promise<updateDocument[]|undefined> {
+  console.info(`# JESGO support tool plugin common interface ${runtimeCredit}`)
 
   // データ無し
   const dataLength = data.length
@@ -209,7 +222,7 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
 
     // 症例数ステータスの更新
     if (statusline1 && statusline2) {
-      statusline1.innerText = `読み込まれた症例数は ${targets.length} 症例です.`
+      statusline1.innerText = `処理対象は ${targets.length} 症例です.`
       statusline2.innerText = `${rulesetTitle} - コンパイル中です`
     }
 
@@ -220,7 +233,7 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
     } catch (e) {
       // ダイアログ表示をエラー中断に変更
       statusline1.innerText = ''
-      statusline2.innerText = 'スクリプトエラーのため処理を中止しました.'
+      statusline2.innerText = 'コンパイルエラーのため処理を中止しました.'
       downloadButton.disabled = true
       downloadButton.innerText = 'CSVファイルの出力はありません'
       // コンソールにエラーを出力しておく
@@ -230,8 +243,8 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
 
     // 症例数ステータスの更新
     if (statusline1 && statusline2) {
-      statusline1.innerText = `読み込まれた症例数は ${targets.length} 症例です.`
-      statusline2.innerText = `${rulesetTitle} - データの処理中です`
+      statusline1.innerText = `処理対象は ${targets.length} 症例です.`
+      statusline2.innerText = `${rulesetTitle} - データの取得中(0/${targets.length})です`
     }
 
     // ドキュメントの取得とマスタークエリ処理
@@ -242,8 +255,13 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
     for (let index = 0; index < targets.length; index++) {
       // ダイアログのDOMが消失した = modalがcloseされた と判断して処理を中止する
       if (!document.getElementById('plugin-processing')) {
-        console.warn('Plugin-aborted by closing the dialog.')
+        console.warn('*** Plugin-aborted by closing the dialog. ***')
         return
+      }
+
+      // ステータス更新
+      if (statusline2) {
+        statusline2.innerText = `${rulesetTitle} - データの取得中(${index + 1}/${targets.length})です`
       }
 
       // APIでドキュメントを取得
@@ -263,13 +281,13 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
         sourceCaseData.push(caseData[0])
         queriedDocuments.push(queriedDocument)
       } catch (e) {
-        const message = (e as Error)?.message || '処理エラーが発生しました'
+        const message = (e as Error)?.message || 'ドキュメントの取得・処理エラーが発生しました'
         if (!window.confirm(`${message}\n無視して次の症例に対して処理を継続しますか？`)) {
           continue
         } else {
           // ダイアログ表示をエラー中断に変更
           statusline1.innerText = ''
-          statusline2.innerText = '処理エラーのため処理を中止しました.'
+          statusline2.innerText = 'ドキュメントの取得エラーのため処理を中止しました.'
           downloadButton.disabled = true
 
           // コンソールにエラーを出力しておく
@@ -278,6 +296,9 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
       }
     }
 
+    // 結果を登録するコールバック関数
+    // @param index: 対象症例のインデックス
+    // @param result: 処理結果
     const registerResult = (index: number, result: processorOutput) => {
       if (!result) return
       if (result.csv && result.csv.length > 0) {
@@ -314,19 +335,37 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
       }
     }
 
+    // スクリプトの処理
     let workerProcessor: WorkerProcessor | undefined
     if (queriedDocuments.length === 0) {
       // 空データは処理せず完了表示へ進む
     } else try {
+      // ステータス更新とプログレスバーの表示
+      if (statusline2) {
+        statusline2.innerText = `${rulesetTitle} - スクリプト実行中です`
+      }
+      if (progressbar) {
+        progressbar.style.width = '0%'
+        progressbar.style.display = 'block'
+        progressbar.innerText = '0 / 0症例'
+        progressbar.setAttribute('aria-valuenow', '0')
+        progressbar.setAttribute('aria-valuemin', '0')
+        progressbar.setAttribute('aria-valuemax', `${queriedDocuments.length}`)
+      }
+
       workerProcessor = new WorkerProcessor(processor.exportCompiledPayload(), {
         onProgress: (progress: WorkerProgress) => {
-          if (progressbar) {
-            progressbar.style.width = `${progress.completed / progress.total * 100}%`
-          }
-          emitRuntimeEvent({ type: 'progress', progress })
+          // プラグインの生存確認
           if (!document.getElementById('plugin-processing')) {
             workerProcessor?.stop()
           }
+          // プログレスバーの更新
+          if (progressbar) {
+            progressbar.style.width = `${progress.completed / progress.total * 100}%`
+            progressbar.innerText = `${progress.completed} / ${progress.total}症例`
+            progressbar.setAttribute('aria-valuenow', `${progress.completed}`)
+          }
+          emitRuntimeEvent({ type: 'progress', progress })
         },
         onResult: (index, _document, result) => {
           registerResult(index, result)
