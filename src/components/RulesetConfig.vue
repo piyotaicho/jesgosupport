@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, Ref, computed, ComputedRef, onMounted } from 'vue'
-import { useStore } from './store'
-import { configObject } from './types'
-import { configulationPresets } from './presets'
+import { useStore } from '../utils/store'
+import { configObject } from '../utils/types'
+import { configulationPresets } from '../utils/presets'
 
 const store = useStore()
 const emit = defineEmits<{

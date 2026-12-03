@@ -31,9 +31,9 @@
 <script setup lang="ts">
 import { ComputedRef, computed } from 'vue'
 import { Menu, Delete, Download } from '@element-plus/icons-vue'
-import { store } from './store'
-import { userDownload } from './utilities'
-import { ErrorObject } from './types'
+import { store } from '../utils/store'
+import { userDownload } from '../utils/utilities'
+import { ErrorObject } from '../utils/types'
 
 const errorDocuments:ComputedRef<ErrorObject[]> = computed(() => store.getters.errorDocument)
 const disabledButtons = computed(() => errorDocuments.value.length === 0)

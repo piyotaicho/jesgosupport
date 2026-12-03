@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { pulledDocument, processorOutput } from './types'
+import { pulledDocument, processorOutput } from '../utils/types'
 import { Download, Upload } from '@element-plus/icons-vue'
 import { ref, computed, nextTick } from 'vue'
-import { useStore } from './store'
+import { useStore } from '../utils/store'
 import { ElMessageBox } from 'element-plus'
-import { Processor } from './newProcessor'
-import { WorkerProcessor, WorkerProcessorCallbacks, WorkerProgress } from './workerProcessor'
-import { userDownload, loadFile } from './utilities'
+import { Processor } from '../utils/newProcessor'
+import { WorkerProcessor, WorkerProcessorCallbacks, WorkerProgress } from '../utils/workerProcessor'
+import { userDownload, loadFile } from '../utils/utilities'
 import RulesetConfig from './RulesetConfig.vue'
 import ProgressBar from './ProgressBar.vue'
 
@@ -180,7 +180,7 @@ function performProcessing (command?:string): void {
               ElMessageBox.alert(error.message)
             }
           }
-          activeWorker = new WorkerProcessor(processor.createWorkerSource(), callbacks)
+          activeWorker = new WorkerProcessor(processor.exportCompiledPayload(), callbacks)
           await activeWorker.run(
             [...store.getters.queriedDocument],
             store.getters.rulesetConfig?.skipUnmatchedRecord === true

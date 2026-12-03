@@ -456,7 +456,7 @@
 
 <script setup lang="ts">
 import { computed, WritableComputedRef, ComputedRef } from 'vue'
-import { LogicBlock, LogicBlockWithFailureConfition, BlockColorByType } from './types'
+import { LogicBlock, LogicBlockWithFailureConfition, BlockColorByType } from '../utils/types'
 import { ArrowUpBold, ArrowDownBold, CloseBold } from '@element-plus/icons-vue'
 import { CascaderOption, ElMessageBox } from 'element-plus'
 import EditableCascader from './EditableCascader.vue'

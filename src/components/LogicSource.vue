@@ -55,8 +55,8 @@
 <script setup lang="ts">
 import { h, WritableComputedRef, computed } from 'vue'
 import { Aim, View } from '@element-plus/icons-vue'
-import { useStore } from './store'
-import { SourceBlock, ReservedVariableNameLabel, type ReservedVariableNames } from './types'
+import { useStore } from '../utils/store'
+import { SourceBlock, ReservedVariableNameLabel, type ReservedVariableNames } from '../utils/types'
 import { ElMessageBox } from 'element-plus'
 import DropdownCombo from './DropdownCombo.vue'
 

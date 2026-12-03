@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useStore } from './store'
+import { useStore } from '../utils/store'
 import { CopyDocument } from '@element-plus/icons-vue'
 
 const store = useStore()

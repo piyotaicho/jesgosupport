@@ -34,11 +34,11 @@
 
 <script setup lang="ts">
 import { computed, ComputedRef } from 'vue'
-import { useStore } from './store'
+import { useStore } from '../utils/store'
 import { ElMessageBox } from 'element-plus'
 import { CopyDocument } from '@element-plus/icons-vue'
-import { JsonObject } from './types'
-import { loadFile } from './utilities'
+import { JsonObject } from '../utils/types'
+import { loadFile } from '../utils/utilities'
 import CaseNavigation from './CaseNavigation.vue'
 import JsonViewer from './JsonViewer.vue'
 

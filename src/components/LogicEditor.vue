@@ -36,7 +36,7 @@
 <script setup lang="ts">
 // import { ref } from 'vue'
 import { Plus, ArrowDown } from '@element-plus/icons-vue'
-import { LogicBlock, BlockTypes, LogicBlockWithFailureConfition, BlockColorByType } from './types'
+import { LogicBlock, BlockTypes, LogicBlockWithFailureConfition, BlockColorByType } from '../utils/types'
 import LogicTemplate from './LogicTemplate.vue'
 import { nextTick, computed, ComputedRef } from 'vue'
 import { CascaderOption } from 'element-plus'

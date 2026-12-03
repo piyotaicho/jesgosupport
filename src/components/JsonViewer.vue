@@ -13,11 +13,11 @@
 </template>
 
 <script setup lang="ts">
-import { JsonObject } from './types'
+import { JsonObject } from '../utils/types'
 import { computed, ComputedRef } from 'vue'
 import JsonViewerLineVue from './JsonViewerLine.vue'
 import { JSONPath } from 'jsonpath-plus'
-import { useStore } from './store'
+import { useStore } from '../utils/store'
 
 const store = useStore()
 

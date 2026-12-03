@@ -21,8 +21,8 @@
 
 <script setup lang="ts">
 import { Ref, computed, WritableComputedRef, ComputedRef } from 'vue'
-import { useStore } from './store'
-import { LogicBlock, SourceBlock, LogicRuleSet } from './types'
+import { useStore } from '../utils/store'
+import { LogicBlock, SourceBlock, LogicRuleSet } from '../utils/types'
 import LogicSource from './LogicSource.vue'
 import LogicEditor from './LogicEditor.vue'
 import LogicRules from './LogicRules.vue'

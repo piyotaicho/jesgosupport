@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { h, ref, computed } from 'vue'
-import { useStore } from './store'
+import { useStore } from '../utils/store'
 import { Menu, Delete, Download, Upload } from '@element-plus/icons-vue'
-import { CsvObject } from './types'
+import { CsvObject } from '../utils/types'
 import { ElInputNumber, ElMessageBox } from 'element-plus'
 import Papa from 'papaparse'
-import { loadFile, userDownload } from './utilities'
+import { loadFile, userDownload } from '../utils/utilities'
 
 const store = useStore()
 

@@ -45,8 +45,8 @@
 import { Ref, computed, ComputedRef, WritableComputedRef } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { Plus, CaretTop, CaretBottom, EditPen, Delete } from '@element-plus/icons-vue'
-import { LogicRuleSet } from './types'
-import { useStore } from './store'
+import { LogicRuleSet } from '../utils/types'
+import { useStore } from '../utils/store'
 
 const store = useStore()
 const props = defineProps<{ ruleTitle: string }>()
