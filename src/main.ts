@@ -1,5 +1,5 @@
 import { createApp } from 'vue'
-import { store, key } from './components/store'
+import { store, key } from './utils/store'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import QueryBuilder from './QueryBuilder.vue'

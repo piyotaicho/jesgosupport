@@ -2,7 +2,7 @@
 // スクリプト内包型プラグインの共通ルーチン
 //
 import { mainOutput, getterPluginArgument, updateDocument, setterPluginArgument } from './types'
-import { fileRuleSetV1 } from '../../src/components/types'
+import { fileRuleSetV1 } from '../../src/utils/types'
 import { dialogHTML } from './embedded-runtime-ui'
 import { handler, verbose, runtimeCredit } from './runtime-common'
 

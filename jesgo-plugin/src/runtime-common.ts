@@ -2,14 +2,19 @@
 import { getterPluginArgument, pulledDocument, updateDocument, setterPluginArgument } from './types'
 import { showModalDialog, createElementFromHtml } from './modal-dialog'
 import { unparse as papaUnparse } from 'papaparse'
-import { Processor, processorVersion } from '../../src/components/newProcessor'
-import { WorkerProcessor, WorkerProgress } from '../../src/components/workerProcessor'
-import { LogicRuleSet, configObject, fileRuleSetV1, processorOutput } from '../../src/components/types'
-import { queryDocument, userDownload } from '../../src/components/utilities'
-import { JSONPath } from 'jsonpath-plus'
+import { Processor, processorVersion } from '../../src/utils/newProcessor'
+import { WorkerProcessor, WorkerProgress } from '../../src/utils/workerProcessor'
+import { LogicRuleSet, configObject, fileRuleSetV1, processorOutput } from '../../src/utils/types'
+import { parseJesgo, queryDocument, userDownload } from '../../src/utils/utilities'
 
 export const runtimeVersion = '1.2.0'
 export const runtimeCredit = `Version ${runtimeVersion}(${processorVersion}) Copyright &copy; 2023-2026 by P4mohnet`
+const pluginRuntimeEventName = 'jesgo-support-runtime'
+
+type runtimeEventPayload = {
+  type: 'progress' | 'result' | 'error' | 'complete'
+  [key: string]: unknown
+}
 
 /**
  * メッセージログとデータダンプを表示
@@ -21,6 +26,10 @@ export function verbose (message = '', item:unknown) {
     console.log(message)
   }
   console.dir(item)
+}
+
+function emitRuntimeEvent (payload: runtimeEventPayload): void {
+  document.dispatchEvent(new CustomEvent(pluginRuntimeEventName, { detail: payload }))
 }
 
 /**
@@ -111,6 +120,8 @@ export function saveCSV (data:unknown[], offset = 0, filename = 'JESGO出力デ�
  * DIV #plugin-settings #plugin-processing #plugin-progressbar
  * BUTTON #plugin-process-script #plugin-download
  * SPAN #plugin-statusline1 #plugin-statusline2 #plugin-statusline3
+ *
+ * 進捗/結果は CustomEvent('jesgo-support-runtime') でも通知される.
  */
 export async function handler (data: setterPluginArgument[], scriptGetter: () => Promise<unknown>, dialogHTMLsource: string, getterAPIcall?: (arg: getterPluginArgument) => string): Promise<updateDocument[]|undefined> {
   console.info(`JESGO support tool plugin common interface ${runtimeCredit}`)
@@ -277,7 +288,7 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
       if (!caseData) return
 
       if (!rulesetConfig?.errorTargetSchemaId) {
-        const documentIds = JSONPath({ path: '$..[?(@property === "jesgo:document_id")]', json: caseData.documentList || [] }) as number[]
+        const documentIds = parseJesgo(caseData.documentList || [], '$..[?(@property === "jesgo:document_id")]') as Array<number|string>
         if (documentIds.length > 0) {
           errorBuffer.push({
             hash: caseData.hash,
@@ -290,7 +301,7 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
       } else {
         const matchPattern = '/^' + rulesetConfig.errorTargetSchemaId.split('/').join('\\/') + '\\/?/'
         const jsonpath = `$..[?(@["jesgo:schema_id"] && @["jesgo:schema_id"].match(${matchPattern}) )].jesgo:document_id`
-        const documentIds = JSONPath({ path: jsonpath, json: caseData.documentList || [] }) as number[]
+        const documentIds = parseJesgo(caseData.documentList || [], jsonpath) as Array<number|string>
         if (documentIds.length > 0) {
           errorBuffer.push({
             hash: caseData.hash,
@@ -307,38 +318,35 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
     if (queriedDocuments.length === 0) {
       // 空データは処理せず完了表示へ進む
     } else try {
-      workerProcessor = new WorkerProcessor(processor.createWorkerSource(), {
+      workerProcessor = new WorkerProcessor(processor.exportCompiledPayload(), {
         onProgress: (progress: WorkerProgress) => {
           if (progressbar) {
             progressbar.style.width = `${progress.completed / progress.total * 100}%`
           }
+          emitRuntimeEvent({ type: 'progress', progress })
           if (!document.getElementById('plugin-processing')) {
             workerProcessor?.stop()
           }
         },
         onResult: (index, _document, result) => {
           registerResult(index, result)
+          emitRuntimeEvent({ type: 'result', index, result })
         },
         onError: (index, error) => {
           console.error(error)
+          emitRuntimeEvent({ type: 'error', index, message: error.message })
         }
       })
       await workerProcessor.run(queriedDocuments)
     } catch (e) {
+      const message = (e as Error)?.message || 'Web Worker実行中にエラーが発生しました.'
       console.error(e)
-      workerProcessor?.terminate()
-      for (let index = 0; index < queriedDocuments.length; index++) {
-        if (!document.getElementById('plugin-processing')) break
-        if (progressbar) {
-          progressbar.style.width = `${(index + 1) / queriedDocuments.length * 100}%`
-        }
-        try {
-          const result = await processor.run(queriedDocuments[index]) as processorOutput
-          registerResult(index, result)
-        } catch (processError) {
-          console.error(processError)
-        }
-      }
+      statusline1.innerText = ''
+      statusline2.innerText = '処理エラーのため処理を中止しました.'
+      downloadButton.disabled = true
+      downloadButton.innerText = 'CSVファイルの出力はありません'
+      emitRuntimeEvent({ type: 'error', message })
+      return
     } finally {
       workerProcessor?.terminate()
     }
@@ -351,6 +359,7 @@ export async function handler (data: setterPluginArgument[], scriptGetter: () =>
       statusline1.innerText = '処理が完了しました.'
       statusline2.innerText = ''
     }
+    emitRuntimeEvent({ type: 'complete', csvCount: csvBuffer.length, errorCount: errorBuffer.length })
 
     await new Promise<void>(resolve => setTimeout(() => {
       // CSVのデータがあればダウンロード関係をenable

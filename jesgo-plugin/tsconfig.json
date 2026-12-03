@@ -2,7 +2,7 @@
     "compilerOptions": {
         "sourceMap": false,
         "target": "ES2018",
-        "module": "CommonJS",
+        "module": "ES2020",
         "esModuleInterop": true,
         "strict": true,
         "resolveJsonModule": true
