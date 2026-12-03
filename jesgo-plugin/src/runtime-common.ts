@@ -142,6 +142,7 @@ export async function handler (
   // データ無し
   const dataLength = data.length
   if (dataLength === 0) {
+    console.info('*** No data available ***')
     return undefined
   }
 
@@ -149,6 +150,10 @@ export async function handler (
   const createDialogContent = (parent:Element) => parent.appendChild(createElementFromHtml(dialogHTMLsource))
 
   // ダイアログ内の変数
+  let rulesetConfig: configObject = {}
+  let rulesetTitle = ''
+  let rulesetScript: LogicRuleSet[] = []
+  const csvBuffer: string[][] = []
   type typeErrorBuffer = {
     // eslint-disable-next-line camelcase
     his_id?: string
@@ -157,11 +162,6 @@ export async function handler (
     documentId?: number
     errors: string[]
   }
-
-  let rulesetConfig: configObject = {}
-  let rulesetTitle = ''
-  let rulesetScript: LogicRuleSet[] = []
-  const csvBuffer: string[][] = []
   const errorBuffer:typeErrorBuffer[] = []
 
   // ダイアログ内処理
@@ -222,7 +222,7 @@ export async function handler (
 
     // 症例数ステータスの更新
     if (statusline1 && statusline2) {
-      statusline1.innerText = `処理対象は ${targets.length} 症例です.`
+      statusline1.innerText = ''
       statusline2.innerText = `${rulesetTitle} - コンパイル中です`
     }
 
@@ -240,6 +240,8 @@ export async function handler (
       console.error(e)
       return
     }
+
+    console.log(`## ${rulesetTitle} compiled`)
 
     // 症例数ステータスの更新
     if (statusline1 && statusline2) {
@@ -296,6 +298,8 @@ export async function handler (
       }
     }
 
+    console.log(`## fetched ${queriedDocuments.length} documents`)
+
     // 結果を登録するコールバック関数
     // @param index: 対象症例のインデックス
     // @param result: 処理結果
@@ -340,6 +344,8 @@ export async function handler (
     if (queriedDocuments.length === 0) {
       // 空データは処理せず完了表示へ進む
     } else try {
+      console.log(`## running worker thread for ${queriedDocuments.length} documents`)
+
       // ステータス更新とプログレスバーの表示
       if (statusline2) {
         statusline2.innerText = `${rulesetTitle} - スクリプト実行中です`
@@ -353,6 +359,7 @@ export async function handler (
         progressbar.setAttribute('aria-valuemax', `${queriedDocuments.length}`)
       }
 
+      // 実行
       workerProcessor = new WorkerProcessor(processor.exportCompiledPayload(), {
         onProgress: (progress: WorkerProgress) => {
           // プラグインの生存確認
@@ -401,6 +408,7 @@ export async function handler (
     emitRuntimeEvent({ type: 'complete', csvCount: csvBuffer.length, errorCount: errorBuffer.length })
 
     await new Promise<void>(resolve => setTimeout(() => {
+      console.log(`## ready to download CSV for ${csvBuffer.length} documents`)
       // CSVのデータがあればダウンロード関係をenable
       if (csvBuffer.length > 0) {
         statusline2.innerText = `${csvBuffer.length}症例をCSVとして出力できます.`

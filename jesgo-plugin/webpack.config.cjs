@@ -103,6 +103,8 @@ module.exports = {
     library: {
       type: 'module'
     },
+    chunkLoading: 'import',
+    workerChunkLoading: 'import',
     filename: '[name].js',
     path: path.resolve(__dirname, 'dist')
   }

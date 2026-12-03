@@ -188,3 +188,23 @@ viteではimportで動作するプラグインをうまく生成できないた�
 - exporter出力に含まれない`case_id`はテスト側で1始まりの値を付与し、API mockのgetterは要求された症例だけを順次返す。
 - setter APIの更新結果は呼び出しごとに蓄積し、最終的な書き戻し内容を画面へ表示する。getterには1tickの待機を入れ、逐次API呼び出しの状態遷移を再現する。
 
+## Module WorkerとimportScripts競合の修正
+
+- [src/utils/workerProcessor.ts](src/utils/workerProcessor.ts)のWorker起動オプション`{ type: 'module' }`を削除し、classic workerとして起動する構成へ変更した。
+- 原因は、プラグインのwebpack出力Workerランタイムが`importScripts`を使う構成であり、Module Workerでは`importScripts`が仕様上禁止されているため。
+- エラーは`WorkerGlobalScope.importScripts: Using ImportScripts inside a Module Worker is disallowed.`として発生し、`run()`中のonerrorで捕捉されていた。
+- classic worker化により、webpackランタイムの`importScripts`が許可され、既存のWorker分割読み込み方式と整合する。
+
+## 追加修正: webpack変換後もmodule指定される問題
+
+- `new Worker(new URL(...))`を引数なしで書いた場合、webpackの`new URL` Worker変換で`{ type: "module" }`が自動付与される出力が確認された。
+- そのため、[src/utils/workerProcessor.ts](src/utils/workerProcessor.ts)で`{ type: 'classic' }`を明示し、出力先でも`type: "classic"`になるよう固定した。
+- これにより、[jesgo-plugin/dist/src_utils_processorWorker_ts.js](jesgo-plugin/dist/src_utils_processorWorker_ts.js)の`importScripts`チャンクローダーとの整合を確保する。
+
+## 追加修正2: Workerチャンクローダー方式の根本修正
+
+- 上記の`type: 'classic'`明示はwebpackの出力変換で反映されず、実際のdistは引き続き`type: "module"`で生成されることを確認した。
+- 根本原因は、[jesgo-plugin/webpack.config.cjs](jesgo-plugin/webpack.config.cjs)のmodule出力構成でもWorkerチャンクローディングが`importScripts`になっていた点。
+- `output.workerChunkLoading = 'import'`を設定し、Module Workerでも`importScripts`を使わないチャンク読み込みへ変更した。
+- [src/utils/workerProcessor.ts](src/utils/workerProcessor.ts)は`{ type: 'module' }`へ戻し、Vite本体側のmodule worker前提とも整合させた。
+

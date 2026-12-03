@@ -37,7 +37,7 @@ export async function init ():Promise<scriptInfo> {
 export async function main (docData: setterPluginArgument[], apicall: (docData: getterPluginArgument|updateDocument|updateDocument[], mode: boolean) => string): Promise<mainOutput> {
   console.log(`${filename}@${version} ${runtimeCredit}\nhttps://github.com/piyotaicho/jesgosupport`)
 
-  // 更新モードなのでdocDataには表示されている全てのドキュメントが入っている
+  // 更新プラグイン(setter)なのでdocDataには表示されている全てのドキュメントが入っている
   const getterAPIcall = (request: getterPluginArgument) => apicall(request, true)
   const setterAPIcall = (request: updateDocument[]) => apicall(request, false)
 
