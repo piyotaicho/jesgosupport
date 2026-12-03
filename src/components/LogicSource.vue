@@ -14,14 +14,9 @@
           <el-col :span="4" style="margin-top: 0.35rem;">パス:</el-col>
           <el-col :span="15">
             <DropdownCombo v-model.lazy.trim="sourcePath" clearable placeholder="JSONpathを入力・予約語を選択">
-              <template v-for="reservedVariableName in ReservedVariableNameLabel">
-                <el-option :value="reservedVariableName" :label="ReservedVariableNameLabel[reservedVariableName as ReservedVariableNames]" />
+              <template v-for="(itemKey, itemValue) in ReservedVariableNameLabel" :key="itemKey">
+                <el-option :label="itemKey" :value="itemValue" />
               </template>
-              <!-- <el-option value="$hash" label="ハッシュ値"/>
-              <el-option value="$his_id" label="カルテ番号"/>
-              <el-option value="$name" label="患者名"/>
-              <el-option value="$date_of_birth" label="生年月日"/>
-              <el-option value="$highlight" label="強調表示のパスを引用" /> -->
             </DropdownCombo>
           </el-col>
           <el-col :span="4" :offset="1">
