@@ -151,6 +151,27 @@ viteではimportで動作するプラグインをうまく生成できないた�
 - Workerの進捗はプラグイン進捗バーへ反映し、症例ごとの結果は既存のCSV・エラー登録処理へ戻す。
 - ダイアログを閉じた場合は協調停止を要求し、処理不能またはWorker未対応時は既存の`Processor.run()`逐次処理へフォールバックする。
 - コンパイルエラー時は処理フェーズへ進まず、既存の中止表示とエラーログを維持する。
+
+## 2026-12-03 追加実施分（Processor/Worker再構成）
+
+- 文字列テンプレートでWorker全体を構築する方式を廃止し、モジュールWorkerへ移行した。新規Worker実体は[src/utils/processorWorker.ts](src/utils/processorWorker.ts)。
+- [src/utils/workerProcessor.ts](src/utils/workerProcessor.ts)は`new Worker(new URL('./processorWorker.ts', import.meta.url), { type: 'module' })`でWorkerを起動する構成へ変更した。
+- `Processor`にコンパイル済みデータの受け渡しAPIを追加した。
+  - `exportCompiledPayload()` で `transpiledRuleset` と `globalVariables` を抽出
+  - `importCompiledPayload()` でWorker側へ適用
+  - `run(content, shouldStop?)` で協調停止フラグを受け取れるようにした
+- プラグイン側呼び出しを新APIへ変更した。
+  - [jesgo-plugin/src/runtime-common.ts](jesgo-plugin/src/runtime-common.ts) で `new WorkerProcessor(processor.exportCompiledPayload(), callbacks)` を使用
+  - 同ファイルでWebWorker失敗時の逐次フォールバックを廃止し、Worker専用動作へ統一
+  - 進捗/結果/エラー/完了を`CustomEvent('jesgo-support-runtime')`で通知するよう追加
+  - `jsonpath-plus`直接参照を減らし、`parseJesgo`経由へ統一
+- Vue3本体側呼び出しも新APIへ追従した。
+  - [src/components/ControlBar.vue](src/components/ControlBar.vue) のWorker起動を `createWorkerSource()` から `exportCompiledPayload()` へ置換
+- Workerモジュール参照のため、プラグインTS設定をES module化した。
+  - [jesgo-plugin/tsconfig.json](jesgo-plugin/tsconfig.json) の `module` を `ES2020` へ変更
+- 検証結果:
+  - `yarn plugin:build` 成功（Webpack）
+  - `yarn build` 成功（Vite）
 - JSONPath往復は`workerProcessor.ts`のメインスレッドハンドラ経由で行い、プラグイン側では抽出済みライブラリを直接Workerへ埋め込まない。
 
 ## TypeScript 6ビルド修正
