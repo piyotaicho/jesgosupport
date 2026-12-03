@@ -227,7 +227,7 @@ export const store = createStore<State>({
             }
           }
         }
-  
+
         documentVariables.splice(index, 1)
         state.RuleSetConfig.documentVariables = documentVariables
       }
