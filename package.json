@@ -49,6 +49,7 @@
     "html-loader": "^5.1.0",
     "json-loader": "^0.5.7",
     "raw-loader": "^4.0.2",
+    "terser-webpack-plugin": "^5.6.1",
     "ts-loader": "^9.6.2",
     "typescript": "6",
     "vite": "^8.3.8",

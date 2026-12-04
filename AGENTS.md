@@ -208,3 +208,37 @@ viteではimportで動作するプラグインをうまく生成できないた�
 - `output.workerChunkLoading = 'import'`を設定し、Module Workerでも`importScripts`を使わないチャンク読み込みへ変更した。
 - [src/utils/workerProcessor.ts](src/utils/workerProcessor.ts)は`{ type: 'module' }`へ戻し、Vite本体側のmodule worker前提とも整合させた。
 
+## 2026-12-05 追加実施分（jesgo-plugin単一ファイル化: Blob Worker）
+
+- 要件「dist最終産物を1ファイル完結」に合わせ、[jesgo-plugin/src/runtime-common.ts](jesgo-plugin/src/runtime-common.ts)内でWorkerをBlob URLから生成する実装へ切り替えた。
+- 既存の[src/utils/workerProcessor.ts](src/utils/workerProcessor.ts)の`new Worker(new URL(...))`経路を、プラグイン実行パスでは使用しないように変更した。
+- `runtime-common.ts`に`registerRuntimeCommonWorker()`を追加し、Worker側実行ループ（run/stop/progress/result/error/complete）を同一モジュール内に配置した。
+- メインスレッド側は同ファイル内の`WorkerProcessor`クラスで `import { registerRuntimeCommonWorker } from import.meta.url` を記述したBlobソースを生成し、`new Worker(blobUrl, { type: 'module' })`で起動する。
+- これにより、Worker本体は外部の`src_utils_processorWorker_ts.js`へ分離されず、プラグイン本体JS単独でWorker実行コードを内包できる構成となる。
+- ライフサイクルとして`terminate()`時に `URL.revokeObjectURL()` を実行し、Blob URLの解放を行う。
+
+## 2026-12-05 追加実施分（Blob Workerソースの埋め込み方式修正）
+
+- `import.meta.url`から同一モジュールを再importする方式は、配布JSの単体移動時の依存解決が明示的でないため採用を取り下げた。
+- [jesgo-plugin/webpack.config.cjs](jesgo-plugin/webpack.config.cjs)に一時エントリ`__runtime-common-worker-temp`（`src/utils/processorWorker.ts`）を追加し、ビルド時にWorker実体JSを一度生成する。
+- 同webpack設定へ`InlineRuntimeCommonWorkerSourcePlugin`を追加し、生成した一時Worker JSの内容を[`jesgo-plugin/src/runtime-common.ts`](jesgo-plugin/src/runtime-common.ts)のプレースホルダ`__JESGO_RUNTIME_COMMON_WORKER_MODULE_SOURCE__`へ文字列として埋め込む。
+- 埋め込み後は`compilation.deleteAsset('__runtime-common-worker-temp.js')`で一時Worker出力を削除し、dist最終出力へ残さない。
+- `runtime-common.ts`の`WorkerProcessor`は埋め込まれた文字列を`Blob`化して`new Worker(blobUrl, { type: 'module' })`で起動する。
+- これにより、Worker起動に外部`src_utils_processorWorker_ts.js`を必要としない単一ファイル配布を満たす。
+
+## 2026-12-05 追加実施分（webpack production最適化）
+
+- [jesgo-plugin/webpack.config.cjs](jesgo-plugin/webpack.config.cjs)を関数エクスポート化し、`argv.mode === 'production'`で本番最適化を有効化する構成に変更した。
+- production時は`usedExports`、`sideEffects`、`concatenateModules`、`mangleExports: 'size'`、`innerGraph`を有効にし、バンドルサイズ削減を明示した。
+- `jsonpath-plus`由来の`/v`正規表現をterserが解釈できず本番minifyが失敗するため、`minimize`は無効化した。
+- development時はこれらを抑止し、従来のデバッグ寄り挙動を維持する。
+- `splitChunks: false`と`runtimeChunk: false`は維持し、単一ファイル配布要件を崩さないようにした。
+
+## 2026-12-05 追加実施分（production minify再有効化）
+
+- `plugin:build.production`で圧縮を有効化するため、[jesgo-plugin/webpack.config.cjs](jesgo-plugin/webpack.config.cjs)の`optimization.minimize`をproduction時に有効化した。
+- minifyはproduction時のみ有効化し、webpack既定のminifierを利用する構成とした。
+- Workerソース埋め込みは生文字列ではなくbase64へ変換して埋め込み、`runtime-common.ts`側で`atob + TextDecoder`で復元する方式へ変更した。これによりminifierのパース失敗（Unterminated string constant）を回避する。
+- 追加で`terser-webpack-plugin`を導入し、production時に`module/toplevel`圧縮・mangleを有効化した。
+- 検証結果: `yarn plugin:build.production`は成功し、多くの単体チェック系バンドルは1MB未満へ縮小した。`jesgo-supporttool-runtime.js`のみ約1.24MBで、同ファイル内の大きいsupport-script JSON同梱が主因。
+
