@@ -111,14 +111,10 @@ module.exports = (_env, argv = {}) => {
         test: /\.json$/i,
         type: 'javascript/auto',
         use: {
-          loader: 'json-loader',
+          loader: path.resolve(__dirname, './build/json-string-loader.cjs'),
           options: {
-            json: 'string'
+            compress: isProduction
           }
-          // ,
-          // options: {
-          //   esModule: false
-          // }
         },
         exclude: /node_modules/
       },
