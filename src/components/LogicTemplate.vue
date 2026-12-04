@@ -681,7 +681,7 @@ table.translation-table tr {
   height: 1.3rem;
 }
 
-table.translation-table tr th:first {
+table.translation-table tr th:first-of-type {
   width: 3rem;
 }
 
