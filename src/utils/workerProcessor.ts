@@ -40,7 +40,7 @@ export class WorkerProcessor {
 
   constructor (payload: compiledProcessorPayload, callbacks: WorkerProcessorCallbacks = {}) {
     if (typeof Worker === 'undefined') {
-      throw new Error('このブラウザー環境ではWeb Workerが利用できません.')
+      throw new Error('このブラウザー環境はWeb Workerをサポートしないため非対応です.')
     }
     this.payload = payload
     this.callbacks = callbacks
@@ -58,7 +58,7 @@ export class WorkerProcessor {
 
   public async run (documents: pulledDocument[], skipUnmatchedRecord = false): Promise<processorOutput[]> {
     if (this.running) {
-      throw new Error('WorkerProcessorは現在実行中です.')
+      throw new Error('実行ユニットは現在実行中です.')
     }
 
     this.running = true
@@ -68,7 +68,7 @@ export class WorkerProcessor {
       documentsToRun = JSON.parse(JSON.stringify(documents)) as pulledDocument[]
     } catch (error) {
       this.running = false
-      throw new Error('Workerへ送信できないドキュメントがあります: ' + ((error as Error).message || String(error)))
+      throw new Error('JSONとして扱えないドキュメントがあります: ' + ((error as Error).message || String(error)))
     }
     this.documents = documentsToRun
 
@@ -101,12 +101,13 @@ export class WorkerProcessor {
     this.worker.terminate()
     this.running = false
     if (this.rejectRun) {
-      this.rejectRun(new Error('WorkerProcessorを停止しました.'))
+      this.rejectRun(new Error('実行ユニットを停止しました.'))
       this.resolveRun = undefined
       this.rejectRun = undefined
     }
   }
 
+  //
   private handleMessage (message: WorkerProcessorMessage): void {
     switch (message.type) {
       case 'progress':
