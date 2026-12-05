@@ -1,9 +1,10 @@
 import { mainOutput, scriptInfo, getterPluginArgument, updateDocument, setterPluginArgument } from './types'
 import { dialogHTML } from './embedded-runtime-single-ui'
 import { handler, verbose } from './runtime-common'
-import { scriptCheckUA as checkRule } from './support-scripts/scriptsForCheckRaretumors'
+import scriptCheckUA from './support-scripts/子宮肉腫LC.json'
 
-const version = '1.3.0'
+const version = '1.4.0'
+const checkRule = JSON.parse(scriptCheckUA as unknown as string)
 
 export async function init ():Promise<scriptInfo> {
   return {

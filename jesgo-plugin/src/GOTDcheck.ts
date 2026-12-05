@@ -1,9 +1,10 @@
 import { mainOutput, scriptInfo, getterPluginArgument, updateDocument, setterPluginArgument } from './types'
 import { dialogHTML } from './embedded-runtime-single-ui'
 import { handler, verbose } from './runtime-common'
-import { scriptCheckTD as checkRule } from './support-scripts/scriptsForCheckRaretumors'
+import scriptCheckTD from './support-scripts/絨毛性疾患LC.json'
 
-const version = '1.3.0'
+const version = '1.4.0'
+const checkRule = JSON.parse(scriptCheckTD as unknown as string)
 
 export async function init ():Promise<scriptInfo> {
   return {

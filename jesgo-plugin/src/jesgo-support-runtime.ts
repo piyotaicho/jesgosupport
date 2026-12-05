@@ -6,9 +6,9 @@ import {
   scriptCC, scriptEM, scriptOV,
   scriptCheckCC, scriptCheckEM, scriptCheckOV,
   scriptCheckUS, scriptCheckUA, scriptCheckTD,
-  scriptCheckVAC, scriptCheckVUC } from './support-scripts/scripts-v1'
+  scriptCheckVAC, scriptCheckVUC } from './support-scripts/scripts'
 
-const version = '1.3.0'
+const version = '1.4.0'
 const filename = 'jesgo-support-runtime.ts'
 export async function init ():Promise<scriptInfo> {
   return {
