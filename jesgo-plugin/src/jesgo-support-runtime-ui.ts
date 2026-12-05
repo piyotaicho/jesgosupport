@@ -20,23 +20,7 @@ export const dialogHTML = `
       <div>
           <select id="plugin-selection-mode" class="form-control">
               <option value="loadscript" selected>スクリプトファイルを指定して実行</option>
-              <hr style="padding-top: 0.5rem; padding-bottom: 0.5rem;"/>
-              <optgroup label="2025年症例腫瘍登録用CSV出力">
-                <option value="CC">子宮頸がん</option>
-                <option value="EM">子宮体がん</option>
-                <option value="OV">卵巣がん</option>
-              </optgroup>
-              <hr style="padding-top: 0.5rem; padding-bottom: 0.5rem;"/>
-              <optgroup label="2023-2026年一括チェック">
-                <option value="CCcheck">子宮頸がん</option>
-                <option value="EMcheck">子宮体がん</option>
-                <option value="OVcheck">卵巣がん</option>
-                <option value="UScheck">子宮肉腫</option>
-                <option value="UAcheck">子宮腺肉腫</option>
-                <option value="TDcheck">絨毛性疾患</option>
-                <option value="VACcheck">外陰がん</option>
-                <option value="VUCcheck">腟がん</option>
-              </optgroup>
+              <!-- GENERATED SCRIPT LIST --></!-->
           </select>
       </div>
       <div style="margin-left: 0.8rem; margin-right: 0.8rem;">
@@ -52,7 +36,7 @@ export const dialogHTML = `
       </div>
       <div style="width: 90%; text-align: center; margin-bottom: 0.6rem;">
           <div class="progress">
-              <div class="progress-bar" role="progressbar" id="plugin-progressbar" style="width: 0%; display: hidden;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="0">処理中</div>
+              <div class="progress-bar" role="progressbar" id="plugin-progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="0">処理中</div>
           </div>
       </div>
       <div style="width: 90%; text-align: center; margin-bottom: 0.6rem;">
