@@ -548,13 +548,6 @@ export class Processor {
     this.compiling = false
   }
 
-  /**
-   * Worker実行用の自己完結したソースを生成する
-   */
-  public createWorkerSource (): never {
-    throw new Error('createWorkerSourceは廃止されました. WorkerProcessorへcompile結果を渡してください.')
-  }
-
   public exportCompiledPayload (): compiledProcessorPayload {
     if (this.transpiledRuleset.length === 0) {
       throw new Error('有効なルールセットがコンパイルされていません.')
