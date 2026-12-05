@@ -2,11 +2,7 @@ import { mainOutput, scriptInfo, getterPluginArgument, updateDocument, setterPlu
 import { dialogHTML } from './jesgo-support-runtime-ui'
 import { handler, verbose, loadJSONfile, runtimeCredit } from './runtime-common'
 // スクリプトプリセット
-import {
-  scriptCC, scriptEM, scriptOV,
-  scriptCheckCC, scriptCheckEM, scriptCheckOV,
-  scriptCheckUS, scriptCheckUA, scriptCheckTD,
-  scriptCheckVAC, scriptCheckVUC } from './support-scripts/scripts'
+import { scriptList } from './support-scripts/scripts'
 
 const version = '1.4.0'
 const filename = 'jesgo-support-runtime.ts'
@@ -42,8 +38,20 @@ export async function main (docData: setterPluginArgument[], apicall: (docData: 
   const setterAPIcall = (request: updateDocument[]) => apicall(request, false)
 
   if (docData) {
+    // HTMLドキュメントにスクリプトリストを設定する
+    const scriptListHTML: string[] = scriptList.map(group => {
+      return `<hr style="padding-top: 0.5rem; padding-bottom: 0.5rem;"/>` +
+        `<optgroup label="${group.group}">` +
+        group.scripts.map(script => `<option value="${script.label}">${script.name}</option>`).join('') +
+        `</optgroup>`
+    })
+
     // 実際の処理へ handlerはちゃんと処理したらupdateDocumentを返す
-    const values: unknown = await handler(docData, getRuleSet, dialogHTML, getterAPIcall)
+    const values: unknown = await handler(
+      docData,
+      getRuleSet,
+      dialogHTML.replace('<!-- GENERATED SCRIPT LIST --></!-->', scriptListHTML.join('')),
+      getterAPIcall)
 
     // APIで返り値ドキュメントを処理(書き戻しモード)
     if (values && Array.isArray(values) && values.length > 0) {
@@ -60,8 +68,6 @@ export async function finalize (): Promise<void> {
 }
 
 async function getRuleSet (): Promise<unknown> {
-  type ScriptTypeFormat = 'loadscript'|'CC'|'EM'|'OV'|'CCcheck'|'EMcheck'|'OVcheck'|'UScheck'|'UAcheck'|'TDcheck'|'VACcheck'|'VUCcheck'
-
   return new Promise<unknown>((resolve, reject) => {
     // DOMイベントを設定
     const runButton = document.getElementById('plugin-process-script') as HTMLButtonElement
@@ -75,8 +81,7 @@ async function getRuleSet (): Promise<unknown> {
         }
 
         // 処理プリセットの設定
-        switch (scriptSelection.value as ScriptTypeFormat) {
-          case 'loadscript':
+        if (scriptSelection.value as string === 'loadscript') {
             try {
               // eslint-disable-next-line no-case-declarations
               const JSONstring = await loadJSONfile()
@@ -107,42 +112,14 @@ async function getRuleSet (): Promise<unknown> {
                 reject(new Error((e as Error)?.message))
               }
             }
-            break
-          case 'CC':
-            resolve(scriptCC)
-            break
-          case 'EM':
-            resolve(scriptEM)
-            break
-          case 'OV':
-            resolve(scriptOV)
-            break
-          case 'CCcheck':
-            resolve(scriptCheckCC)
-            break
-          case 'EMcheck':
-            resolve(scriptCheckEM)
-            break
-          case 'OVcheck':
-            resolve(scriptCheckOV)
-            break
-          case 'UScheck':
-            resolve(scriptCheckUS)
-            break
-          case 'UAcheck':
-            resolve(scriptCheckUA)
-            break
-          case 'TDcheck':
-            resolve(scriptCheckTD)
-            break
-          case 'VACcheck':
-            resolve(scriptCheckVAC)
-            break
-          case 'VUCcheck':
-            resolve(scriptCheckVUC)
-            break
-          default:
+        } else {
+          const scriptLabels = scriptList.flatMap(group => group.scripts)
+          const selectedScript = scriptLabels.find(script => script.label === scriptSelection.value)
+          if (selectedScript) {
+            resolve(selectedScript.script)
+          } else {
             reject(new Error('選択肢から不正な値が取得されました.'))
+          }
         }
       })
     }
