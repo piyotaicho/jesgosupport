@@ -42,6 +42,8 @@ type WorkerProcessorRequest = {
   skipUnmatchedRecord: boolean
 }
 
+// Web Worker用の共通モジュールのBase64エンコードされたソースコード
+// ビルド時にwebPackがこのモジュールをWorkerProcessorをビルドしてBase64エンコードして埋め込む
 const runtimeCommonWorkerModuleSourceBase64 = '__JESGO_RUNTIME_COMMON_WORKER_MODULE_SOURCE_BASE64__'
 
 function decodeBase64Source (encoded: string): string {
@@ -53,6 +55,7 @@ function decodeBase64Source (encoded: string): string {
   return new TextDecoder().decode(bytes)
 }
 
+// WorkerProcessorクラスの定義 - 実体はWorkerのラッパー
 class WorkerProcessor {
   private worker: Worker
   private workerBlobUrl: string
@@ -66,7 +69,7 @@ class WorkerProcessor {
 
   constructor (payload: compiledProcessorPayload, callbacks: WorkerProcessorCallbacks = {}) {
     if (typeof Worker === 'undefined') {
-      throw new Error('このブラウザー環境ではWeb Workerが利用できません.')
+      throw new Error('このブラウザー環境はWeb Workerをサポートしないため非対応です.')
     }
 
     this.payload = payload
@@ -78,7 +81,7 @@ class WorkerProcessor {
     this.worker.onmessage = event => this.handleMessage(event.data as WorkerProcessorMessage)
     this.worker.onerror = event => {
       this.running = false
-      const error = new Error(event.message || 'Web Worker実行中にエラーが発生しました.')
+      const error = new Error(event.message || '実行ユニットでエラーが発生しました.')
       if (this.rejectRun) {
         this.rejectRun(error)
         this.resolveRun = undefined
@@ -89,7 +92,7 @@ class WorkerProcessor {
 
   public async run (documents: pulledDocument[], skipUnmatchedRecord = false): Promise<processorOutput[]> {
     if (this.running) {
-      throw new Error('WorkerProcessorは現在実行中です.')
+      throw new Error('実行ユニットは現在実行中です.')
     }
 
     this.running = true
@@ -99,7 +102,7 @@ class WorkerProcessor {
       documentsToRun = JSON.parse(JSON.stringify(documents)) as pulledDocument[]
     } catch (error) {
       this.running = false
-      throw new Error('Workerへ送信できないドキュメントがあります: ' + ((error as Error).message || String(error)))
+      throw new Error('JSONとして扱えないドキュメントがあります: ' + ((error as Error).message || String(error)))
     }
     this.documents = documentsToRun
 
@@ -133,7 +136,7 @@ class WorkerProcessor {
     URL.revokeObjectURL(this.workerBlobUrl)
     this.running = false
     if (this.rejectRun) {
-      this.rejectRun(new Error('WorkerProcessorを停止しました.'))
+      this.rejectRun(new Error('実行ユニットを停止しました.'))
       this.resolveRun = undefined
       this.rejectRun = undefined
     }
@@ -322,10 +325,10 @@ export async function handler (
       throw new Error('DOM ERROR')
     }
 
+    // ページ1 - スクリプトのロード
     dialogPage1.style.display = 'flex'
     dialogPage2.style.display = 'none'
 
-    // ページ1 - スクリプトのロード
     try {
       const loadedContent = (await scriptGetter()) as fileRuleSetV1
 
@@ -393,8 +396,8 @@ export async function handler (
 
     // 症例数ステータスの更新
     if (statusline1 && statusline2) {
-      statusline1.innerText = `処理対象は ${targets.length} 症例です.`
-      statusline2.innerText = `${rulesetTitle} - データの取得中(0/${targets.length})です`
+      statusline1.innerText = `${rulesetTitle} - データーの取得中`
+      statusline2.innerText = `(0/${targets.length}症例)`
     }
 
     // ドキュメントの取得とマスタークエリ処理
@@ -411,7 +414,7 @@ export async function handler (
 
       // ステータス更新
       if (statusline2) {
-        statusline2.innerText = `${rulesetTitle} - データの取得中(${index + 1}/${targets.length})です`
+        statusline2.innerText = `(${index + 1}/${targets.length}症例)`
       }
 
       // APIでドキュメントを取得
@@ -436,7 +439,6 @@ export async function handler (
           continue
         } else {
           // ダイアログ表示をエラー中断に変更
-          statusline1.innerText = ''
           statusline2.innerText = 'ドキュメントの取得エラーのため処理を中止しました.'
           downloadButton.disabled = true
 
@@ -489,18 +491,31 @@ export async function handler (
 
     // スクリプトの処理
     let workerProcessor: WorkerProcessor | undefined
+    if (statusline1) {
+      statusline1.innerText = `${rulesetTitle} - スクリプト実行中です.`
+    }
     if (queriedDocuments.length === 0) {
       // 空データは処理せず完了表示へ進む
+      if (statusline2) {
+        statusline2.innerText = `${targets.length} 症例中に処理対象がありません.`
+      }
+      if (progressbar) {
+        progressbar.style.width = '100%'
+        progressbar.innerText = '処理対象症例なし'
+        progressbar.setAttribute('aria-valuenow', '0')
+        progressbar.setAttribute('aria-valuemin', '0')
+        progressbar.setAttribute('aria-valuemax', '0')
+      }
     } else try {
       console.log(`## running worker thread for ${queriedDocuments.length} documents`)
 
       // ステータス更新とプログレスバーの表示
       if (statusline2) {
-        statusline2.innerText = `${rulesetTitle} - スクリプト実行中です`
+        statusline1.innerText = `${rulesetTitle} - スクリプト実行中です.`
+        statusline2.innerText = `対象は  ${queriedDocuments.length} / ${targets.length} 症例です.`
       }
       if (progressbar) {
         progressbar.style.width = '0%'
-        progressbar.style.display = 'block'
         progressbar.innerText = '0 / 0症例'
         progressbar.setAttribute('aria-valuenow', '0')
         progressbar.setAttribute('aria-valuemin', '0')
@@ -535,7 +550,6 @@ export async function handler (
     } catch (e) {
       const message = (e as Error)?.message || 'Web Worker実行中にエラーが発生しました.'
       console.error(e)
-      statusline1.innerText = ''
       statusline2.innerText = '処理エラーのため処理を中止しました.'
       downloadButton.disabled = true
       downloadButton.innerText = 'CSVファイルの出力はありません'
@@ -549,9 +563,8 @@ export async function handler (
     if (progressbar) {
       progressbar.style.width = '100%'
     }
-    if (statusline1 && statusline2) {
-      statusline1.innerText = '処理が完了しました.'
-      statusline2.innerText = ''
+    if (statusline1) {
+      statusline1.innerText =  `${rulesetTitle} - 処理が完了しました.`
     }
     emitRuntimeEvent({ type: 'complete', csvCount: csvBuffer.length, errorCount: errorBuffer.length })
 
@@ -573,7 +586,7 @@ export async function handler (
       }
       resolve()
     },
-    500))
+    800))
   }
 
   // ダイアログでの処理へ

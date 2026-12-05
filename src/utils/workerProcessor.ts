@@ -47,7 +47,7 @@ export class WorkerProcessor {
     this.worker = new Worker(new URL('./processorWorker.ts', import.meta.url), { type: 'module' })
     this.worker.onmessage = event => this.handleMessage(event.data as WorkerProcessorMessage)
     this.worker.onerror = event => {
-      const error = new Error(event.message || 'Web Worker実行中にエラーが発生しました.')
+      const error = new Error(event.message || '実行ユニットでエラーが発生しました.')
       if (this.rejectRun) {
         this.rejectRun(error)
         this.resolveRun = undefined
