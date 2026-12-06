@@ -1,4 +1,4 @@
-import { Processor, compiledProcessorPayload } from './newProcessor'
+import { Processor, compiledProcessorPayload } from './processor'
 import { pulledDocument } from './types'
 
 type WorkerRunMessage = {

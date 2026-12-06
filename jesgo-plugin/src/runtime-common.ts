@@ -2,7 +2,7 @@
 import { getterPluginArgument, pulledDocument, updateDocument, setterPluginArgument } from './types'
 import { showModalDialog, createElementFromHtml } from './modal-dialog'
 import { unparse as papaUnparse } from 'papaparse'
-import { Processor, processorVersion, compiledProcessorPayload } from '../../src/utils/newProcessor'
+import { Processor, processorVersion, compiledProcessorPayload } from '../../src/utils/processor'
 import { LogicRuleSet, configObject, fileRuleSetV1, processorOutput } from '../../src/utils/types'
 import { parseJesgo, queryDocument, userDownload } from '../../src/utils/utilities'
 

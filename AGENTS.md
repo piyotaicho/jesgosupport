@@ -4,7 +4,7 @@
 
 スクリプトは、ブロックを逐次実行する仕様で前方へのジャンプは無限ループ回避のために行わない仕様です。
 
-スクリプトの機能はすべて src/components/newProcessor.ts にあります。
+スクリプトの機能はすべて src/components/processor.ts にあります。
 
 # 改善したい部分
 ## 現状
@@ -25,7 +25,7 @@
 
 # プラグインとしての動作について
 
-この newProcessor 部分は、jesgo-plugin/src以下の多くで利用されます。( jesgo-plugin/src/jesgo-support-runtime* )
+この processor 部分は、jesgo-plugin/src以下の多くで利用されます。( jesgo-plugin/src/jesgo-support-runtime* )
 viteではimportで動作するプラグインをうまく生成できないため、ここだけwebpackを利用しています。
 
 実際の呼び出しは、DBからスクリプトを取得してBlob URLでimportしていますが、テストではdist/hoge.jsをロードしています。(refer: src/test/runtime-test.html )
@@ -40,7 +40,7 @@ viteではimportで動作するプラグインをうまく生成できないた�
 
 ## ProcessorのWorker化（要約）
 
-- [newProcessor.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/newProcessor.ts) を中核に、`compile()`互換を維持したままWorker実行へ移行。
+- [processor.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/processor.ts) を中核に、`compile()`互換を維持したままWorker実行へ移行。
 - `Processor` に `exportCompiledPayload()` / `importCompiledPayload()` と `run(content, shouldStop?)`（協調停止）を追加。
 - [processorWorker.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/processorWorker.ts) をWorker実体として分離し、`run/stop/throttle` を受信。`progress` と `result(集約: results/errors)`、`complete` を送信。
 - [workerProcessor.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/workerProcessor.ts) をメイン側ラッパーとして実装し、`run()/stop()/terminate()`・コールバック・ページ可視状態連動の `throttle` 制御を提供。

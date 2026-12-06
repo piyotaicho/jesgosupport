@@ -1,5 +1,5 @@
 import { pulledDocument, processorOutput } from './types'
-import { compiledProcessorPayload } from './newProcessor'
+import { compiledProcessorPayload } from './processor'
 
 export type WorkerProgress = {
   completed: number
