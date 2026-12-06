@@ -40,35 +40,38 @@ viteではimportで動作するプラグインをうまく生成できないた�
 
 ## ProcessorのWorker化（要約）
 
-- 実装は [newProcessor.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/newProcessor.ts) を中心に、`compile()`互換を維持したままWorker実行へ移行した。
-- `Processor`へ以下を追加:
-  - `exportCompiledPayload()` / `importCompiledPayload()`
-  - `run(content, shouldStop?)`（協調停止フラグ対応）
-- Worker実体は [processorWorker.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/processorWorker.ts) に分離し、`run/stop`メッセージで `progress/result/error/complete` を返す。
-- メイン側制御は [workerProcessor.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/workerProcessor.ts) で実装し、`run()/stop()/terminate()` と callbackで進捗・結果を受け取る。
-- `postMessage`送信時の `DataCloneError` 対策として、実行入力は JSON正規化（`JSON.parse(JSON.stringify(...))`）して送る。
-- UI側は [ControlBar.vue](C:/mohyama/Documents/dev-local/jesgosupport/src/components/ControlBar.vue) で一括実行時にWorker経路を使う。比較用の逐次実行（verbose-run）は維持。
+- [newProcessor.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/newProcessor.ts) を中核に、`compile()`互換を維持したままWorker実行へ移行。
+- `Processor` に `exportCompiledPayload()` / `importCompiledPayload()` と `run(content, shouldStop?)`（協調停止）を追加。
+- [processorWorker.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/processorWorker.ts) をWorker実体として分離し、`run/stop/throttle` を受信。`progress` と `result(集約: results/errors)`、`complete` を送信。
+- [workerProcessor.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/workerProcessor.ts) をメイン側ラッパーとして実装し、`run()/stop()/terminate()`・コールバック・ページ可視状態連動の `throttle` 制御を提供。
+- スロットリング対策として、Worker側は抑止中に `progress` を最新1件保持、`results/errors` を蓄積し、復帰後に少量バッチで通知。
+- `postMessage` の `DataCloneError` 回避として、実行入力は JSON正規化して送信。
+- `verbose-run` も含めWebApp実行経路をWorkerへ統一し、`run(..., verbose)` 指定でWorker内ログ出力を切替。
 
 ## プラグインのWorker化対応（要約）
 
-- 対象は [runtime-common.ts](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/src/runtime-common.ts) の共通`handler()`。
-- プラグイン実行は `Processor.exportCompiledPayload()` + `WorkerProcessor` で一括実行し、結果は既存CSV/エラー蓄積へ合流。
-- ダイアログ側へは進捗バー更新・途中結果通知（`CustomEvent('jesgo-support-runtime')`）を実装。
-- 単一ファイル配布要件のため、Workerは外部chunkにせず Blob起動に統一。
-- `import.meta.url`再import方式は廃止。webpackで一時Workerエントリを生成し、出力JSをメインバンドルへ埋め込んだ後に一時アセットを削除する方式へ変更（[webpack.config.cjs](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/webpack.config.cjs)）。
+- 対象は [runtime-common.ts](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/src/runtime-common.ts) の共通 `handler()`。
+- プラグイン実行は `Processor.exportCompiledPayload()` + Workerラッパーで一括処理し、既存CSV/エラー蓄積ロジックへ合流。
+- ダイアログ側の進捗表示・途中結果通知（`CustomEvent('jesgo-support-runtime')`）をWorker経路へ接続。
+- WebApp側と同等に、`throttle` 制御・`progress` / `result(集約)` / `complete` 受信・`verbose` 引数転送を反映。
+- 単一ファイル配布要件に合わせ、WorkerはBlob起動を継続（外部chunk化しない）。
+- `import.meta.url` 再import方式は廃止し、webpackで一時Workerエントリ生成→メインバンドル埋め込み→一時アセット削除へ変更（[webpack.config.cjs](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/webpack.config.cjs)）。
 
 ## その他（要約）
 
-- ビルド系:
-  - [webpack.config.cjs](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/webpack.config.cjs) を `mode` 条件分岐化し、productionで最適化・minifyを有効化。
-  - Worker埋め込み文字列はbase64化し、minifierの文字列パース崩れを回避。
-  - `terser-webpack-plugin` を導入し、productionで `module/toplevel` 圧縮を有効化。
-- JSON圧縮:
-  - [json-string-loader.cjs](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/build/json-string-loader.cjs) を追加。
-  - production時のみ JSON文字列を `lz-string` で圧縮同梱し、実行時に復元。
-- 検証済み結果:
-  - `yarn plugin:build` / `yarn plugin:build.production` 成功。
-  - production成果物は主要ファイルすべて1MB未満（`jesgo-supporttool-runtime.js` 約770KB）。
-- 補足:
-  - [runtime-test.html](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/test/runtime-test.html) のAPI mockは維持（ローカルJSON読込・逐次getter再現）。
+- メッセージ/進捗運用:
+  - スロットリング対策として `throttle` 制御を導入（`visibilitychange` / `freeze` / `resume` / `pageshow` 連動）。
+  - 通知は `progress`（最新進捗）・`result`（results/errors 集約）・`complete` を基本イベントとし、登録漏れ対策として受信側で型検証と正規化を実装。
+- UI側実行経路:
+  - [ControlBar.vue](C:/mohyama/Documents/dev-local/jesgosupport/src/components/ControlBar.vue) は通常/verbose ともWorker経路に統一。
+  - 進捗表示は `progress.completed` を直接反映し、開始/終了時のカウンタ初期化を整備。
+- JSONPath互換:
+  - [utilities.ts](C:/mohyama/Documents/dev-local/jesgosupport/src/utils/utilities.ts) の `parseJesgo` に root 形状フォールバックを追加。
+  - `$.[0]/$[0]` 指定で入力が単体オブジェクトの場合は `$.` を再試行、`$.` 指定で入力が配列の場合は `$[*].` を再試行。
+- ビルド/配布:
+  - [webpack.config.cjs](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/webpack.config.cjs) を `mode` 条件分岐化、production最適化・minifyを有効化。
+  - Worker埋め込み文字列のbase64化、`terser-webpack-plugin` 導入、[json-string-loader.cjs](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/build/json-string-loader.cjs) + `lz-string` によるproduction時JSON圧縮を実施。
+  - [runtime-test.html](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/test/runtime-test.html) のAPI mock（ローカルJSON読込・逐次getter再現）は維持。
+- 検証:
+  - `yarn build` / `yarn plugin:build` / `yarn plugin:build.production` で継続的にビルド確認済み。
 

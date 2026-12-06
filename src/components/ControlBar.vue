@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { pulledDocument, processorOutput } from '../utils/types'
 import { Download, Upload } from '@element-plus/icons-vue'
 import { ref, computed, nextTick } from 'vue'
 import { useStore } from '../utils/store'
@@ -129,14 +128,10 @@ function performProcessing (command?:string): void {
     try {
       // 処理中フラグを設定
       processing.value = true
-      documentProcessed.value = -1
+      documentProcessed.value = 0
       await nextTick()
 
-      // 逐次実行＆ロギングフラグ
-      let verbose = false
-      if (command === 'verbose-run' || command === 'compile') {
-        verbose = true
-      }
+      const verbose = command === 'verbose-run'
 
       // 処理ユニットの準備とコンパイル
       let processor: Processor
@@ -159,24 +154,15 @@ function performProcessing (command?:string): void {
         store.commit('clearErrorDocument')
 
         if (store.getters.documentLength > 0) {
+          const queriedDocuments = [...store.getters.queriedDocument]
           // 状態表示用reactiveの設定
           documentTotalNumber.value = store.getters.documentLength
-          documentQueriedNumber.value = (await store.getters.queriedDocument).length
+          documentQueriedNumber.value = queriedDocuments.filter(doc => doc.documentList?.length > 0).length
 
-          // 逐次実行
-          if (verbose) {
-            for (let index = 0; index < store.getters.documentLength; index++) {
-              if (!processing.value) break
-              documentProcessed.value++
-              await processDocument(index, processor)
-            }
-            return
-          }
-
-          // Workerによる並列実行
+          // Worker実行（verbose時はWorker内でログ出力を有効化）
           const callbacks: WorkerProcessorCallbacks = {
             onProgress: (progress: WorkerProgress) => {
-              documentProcessed.value = Math.max(0, progress.completed - 1)
+              documentProcessed.value = progress.completed
             },
             onResult: (index, document, returnValues) => {
               store.commit('addCsvDocument', [...returnValues.csv])
@@ -192,8 +178,9 @@ function performProcessing (command?:string): void {
           }
           activeWorker = new WorkerProcessor(processor.exportCompiledPayload(), callbacks)
           await activeWorker.run(
-            [...store.getters.queriedDocument],
-            skipUnmatchedRecord
+            queriedDocuments,
+            skipUnmatchedRecord,
+            verbose
           )
         }
       }
@@ -201,7 +188,6 @@ function performProcessing (command?:string): void {
       activeWorker?.terminate()
       activeWorker = undefined
       processing.value = false
-      documentProcessed.value++
     }
     //
   }
@@ -215,47 +201,6 @@ function performProcessing (command?:string): void {
 function cancel (): void {
   activeWorker?.stop()
   processing.value = false
-}
-
-/**
- * ドキュメントに対するスクリプトの実行
- * @param index
- */
-async function processDocument (index:number, processor: Processor) {
-  // ドキュメントに処理を適用
-  let returnObject: processorOutput|undefined
-  // ドキュメントの直接取得
-  const jsonDocument:pulledDocument = await store.getters.queriedDocument[index]
-
-  // 空白ドキュメントのスキップ指示あり
-  if (store.getters.rulesetConfig?.skipUnmatchedRecord === true) {
-    if ((jsonDocument?.documentList || []).length === 0) {
-      // ドキュメントがないのでスキップ
-      return undefined
-    }
-  }
-
-  try {
-    returnObject = await processor.run(jsonDocument)
-  } catch (e) {
-    console.error(e)
-    if ((e as Error)?.message) {
-      const messages = ((e as Error).message as string).split('\n')
-      ElMessageBox.alert(messages.slice(1).join('\n'), messages[0])
-    }
-    throw new Error()
-  }
-
-  // 処理済みデータを書き出し
-  if (returnObject !== undefined) {
-    const hash = jsonDocument?.hash || ''
-    const { csv: csvRow, errors: errorMessages } = returnObject
-    store.commit('addCsvDocument', csvRow)
-    store.commit('addErrorDocument', {
-      hash,
-      errors: [...(errorMessages || [])]
-    })
-  }
 }
 </script>
 
