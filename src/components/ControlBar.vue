@@ -8,14 +8,15 @@ import { Processor } from '../utils/newProcessor'
 import { WorkerProcessor, WorkerProcessorCallbacks, WorkerProgress } from '../utils/workerProcessor'
 import { userDownload, loadFile } from '../utils/utilities'
 import RulesetConfig from './RulesetConfig.vue'
-import ProgressBar from './ProgressBar.vue'
+import ProcessDialog from './ProgressDialog.vue'
 
 const store = useStore()
 
 const openMenu = ref(false)
 const processing = ref(false)
-const caseIndex = ref(-1)
-const totalCases = ref(0)
+const documentProcessed = ref(-1)
+const documentTotalNumber = ref(0)
+const documentQueriedNumber = ref(0)
 let activeWorker: WorkerProcessor | undefined
 
 const rulesetTitle = computed({
@@ -121,18 +122,23 @@ function performProcessing (command?:string): void {
     return
   }
 
+  // ルールセット設定の確認
+  const skipUnmatchedRecord = store.getters.rulesetConfig?.skipUnmatchedRecord === true
+
   const processBody = async () => {
     try {
       // 処理中フラグを設定
       processing.value = true
+      documentProcessed.value = -1
+      await nextTick()
 
-      // ロギングフラグ
+      // 逐次実行＆ロギングフラグ
       let verbose = false
       if (command === 'verbose-run' || command === 'compile') {
         verbose = true
       }
 
-      // 処理ユニットの準備
+      // 処理ユニットの準備とコンパイル
       let processor: Processor
 
       try {
@@ -154,18 +160,23 @@ function performProcessing (command?:string): void {
 
         if (store.getters.documentLength > 0) {
           // 状態表示用reactiveの設定
-          totalCases.value = store.getters.documentLength
-          if (command === 'verbose-run') {
+          documentTotalNumber.value = store.getters.documentLength
+          documentQueriedNumber.value = (await store.getters.queriedDocument).length
+
+          // 逐次実行
+          if (verbose) {
             for (let index = 0; index < store.getters.documentLength; index++) {
               if (!processing.value) break
-              caseIndex.value = index
+              documentProcessed.value++
               await processDocument(index, processor)
             }
             return
           }
+
+          // Workerによる並列実行
           const callbacks: WorkerProcessorCallbacks = {
             onProgress: (progress: WorkerProgress) => {
-              caseIndex.value = Math.max(0, progress.completed - 1)
+              documentProcessed.value = Math.max(0, progress.completed - 1)
             },
             onResult: (index, document, returnValues) => {
               store.commit('addCsvDocument', [...returnValues.csv])
@@ -173,7 +184,6 @@ function performProcessing (command?:string): void {
                 hash: document?.hash || '',
                 errors: [...(returnValues.errors || [])]
               })
-              caseIndex.value = index
             },
             onError: (index, error) => {
               console.error(error)
@@ -183,15 +193,15 @@ function performProcessing (command?:string): void {
           activeWorker = new WorkerProcessor(processor.exportCompiledPayload(), callbacks)
           await activeWorker.run(
             [...store.getters.queriedDocument],
-            store.getters.rulesetConfig?.skipUnmatchedRecord === true
+            skipUnmatchedRecord
           )
         }
       }
     } finally {
       activeWorker?.terminate()
       activeWorker = undefined
-      caseIndex.value = -1
       processing.value = false
+      documentProcessed.value++
     }
     //
   }
@@ -277,18 +287,17 @@ async function processDocument (index:number, processor: Processor) {
           <!-- <el-dropdown-item disabled command="step">ステップ実行モード</el-dropdown-item> -->
         </template>
       </el-dropdown>
-      <el-dialog
-        :model-value="(processing || caseIndex >= 0)"
-        :show-close="false"
-        :close-on-click-modal="false"
-        :close-on-press-escape="false"
-        :close-delay="caseIndex >= 0 ? 500 : 0"
-        style="width: 20rem;"
-        title="処理実行中">
-        <ProgressBar :index="caseIndex" :length="totalCases" @cancel="cancel" />
-      </el-dialog>
     </div>
   </div>
+  <ProcessDialog
+    :visible="processing"
+    title="処理実行中"
+    :index="documentProcessed"
+    :max="documentQueriedNumber"
+    @cancel="cancel"
+  >
+    {{ documentProcessed }} / {{ documentQueriedNumber }} ( {{ documentTotalNumber }} )
+  </ProcessDialog>
 </template>
 
 <style>
