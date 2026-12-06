@@ -96,11 +96,31 @@ export function parseJesgo (jesgoDocument: JsonObject, jsonpath: string | string
     // JSONpath-plusが.[*]でオブジェクトのvalueを展開してしまうため一段階depthを誤るため[*]に置換する
     path = path.replace('.[*]', '[*]')
 
-    result = JSONPath({
-      path,
+    const executeJsonPath = (targetPath: string) => JSONPath({
+      path: targetPath,
       json: jesgoDocument,
       resultType: mode
     })
+    const candidatePaths = [path]
+    // ルート配列前提($[0]/$.[0])の指定でも、入力が単体オブジェクトならフォールバックする
+    const objectRootPath = path
+      .replace(/^\$\.\[\d+\]\./, '$.')
+      .replace(/^\$\[\d+\]\./, '$.')
+    if (objectRootPath !== path) {
+      candidatePaths.push(objectRootPath)
+    }
+    // ルートオブジェクト前提($.xxx)の指定でも、入力が配列ならフォールバックする
+    if (/^\$\.(?!\[)/.test(path)) {
+      candidatePaths.push(`$[*].${path.slice(2)}`)
+    }
+
+    result = []
+    for (const candidatePath of candidatePaths) {
+      result = executeJsonPath(candidatePath)
+      if ((result || []).length > 0) {
+        break
+      }
+    }
 
     if (mode === 'value') {
       // このまま結果にするとArray in arrayになるのでflatする
