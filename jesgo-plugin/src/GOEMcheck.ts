@@ -3,7 +3,7 @@ import { dialogHTML } from './embedded-runtime-single-ui'
 import { handler, verbose } from './runtime-common'
 import scriptCheckEM from './support-scripts/子宮体がん登録確認 (2023-2026).json'
 
-const version = '1.4.0'
+const version = '1.5.0'
 const checkRule = JSON.parse(scriptCheckEM as unknown as string)
 
 export async function init ():Promise<scriptInfo> {

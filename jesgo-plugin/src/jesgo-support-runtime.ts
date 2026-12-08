@@ -4,7 +4,7 @@ import { handler, verbose, loadJSONfile, runtimeCredit } from './runtime-common'
 // スクリプトプリセット
 import { scriptList } from './support-scripts/scripts'
 
-const version = '1.4.0'
+const version = '1.5.0'
 const filename = 'jesgo-support-runtime.ts'
 export async function init ():Promise<scriptInfo> {
   return {

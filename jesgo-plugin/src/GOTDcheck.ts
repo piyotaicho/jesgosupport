@@ -3,7 +3,7 @@ import { dialogHTML } from './embedded-runtime-single-ui'
 import { handler, verbose } from './runtime-common'
 import scriptCheckTD from './support-scripts/絨毛性疾患LC.json'
 
-const version = '1.4.0'
+const version = '1.5.0'
 const checkRule = JSON.parse(scriptCheckTD as unknown as string)
 
 export async function init ():Promise<scriptInfo> {

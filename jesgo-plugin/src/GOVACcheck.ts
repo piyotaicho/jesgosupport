@@ -3,7 +3,7 @@ import { dialogHTML } from './embedded-runtime-single-ui'
 import { handler, verbose } from './runtime-common'
 import scriptCheckVAC from './support-scripts/腟がんLC.json'
 
-const version = '1.4.0'
+const version = '1.5.0'
 const checkRule = JSON.parse(scriptCheckVAC as unknown as string)
 
 export async function init ():Promise<scriptInfo> {
