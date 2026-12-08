@@ -157,7 +157,11 @@ function performProcessing (command?:string): void {
           const queriedDocuments = [...store.getters.queriedDocument]
           // 状態表示用reactiveの設定
           documentTotalNumber.value = store.getters.documentLength
-          documentQueriedNumber.value = queriedDocuments.filter(doc => doc.documentList?.length > 0).length
+          if (store.getters.rulesetConfig?.skipUnmatchedRecord === true) {
+            documentQueriedNumber.value = queriedDocuments.filter(doc => doc.documentList?.length > 0).length
+          } else {
+            documentQueriedNumber.value = queriedDocuments.length
+          }
 
           // Worker実行（verbose時はWorker内でログ出力を有効化）
           const callbacks: WorkerProcessorCallbacks = {
@@ -241,7 +245,7 @@ function cancel (): void {
     :max="documentQueriedNumber"
     @cancel="cancel"
   >
-    {{ documentProcessed }} / {{ documentQueriedNumber }} ( {{ documentTotalNumber }} )
+    <div style="text-align: center;">処理状況: {{ documentProcessed }} 件処理済み/ 処理対象 {{ documentQueriedNumber }} 件( {{ documentTotalNumber }} 件)</div>
   </ProcessDialog>
 </template>
 
