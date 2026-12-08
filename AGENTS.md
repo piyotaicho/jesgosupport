@@ -58,7 +58,6 @@ viteではimportで動作するプラグインをうまく生成できないた�
 - `import.meta.url` 再import方式は廃止し、webpackで一時Workerエントリ生成→メインバンドル埋め込み→一時アセット削除へ変更（[webpack.config.cjs](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/webpack.config.cjs)）。
 
 ## その他（要約）
-
 - メッセージ/進捗運用:
   - スロットリング対策として `throttle` 制御を導入（`visibilitychange` / `freeze` / `resume` / `pageshow` 連動）。
   - 通知は `progress`（最新進捗）・`result`（results/errors 集約）・`complete` を基本イベントとし、登録漏れ対策として受信側で型検証と正規化を実装。
@@ -72,6 +71,4 @@ viteではimportで動作するプラグインをうまく生成できないた�
   - [webpack.config.cjs](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/webpack.config.cjs) を `mode` 条件分岐化、production最適化・minifyを有効化。
   - Worker埋め込み文字列のbase64化、`terser-webpack-plugin` 導入、[json-string-loader.cjs](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/build/json-string-loader.cjs) + `lz-string` によるproduction時JSON圧縮を実施。
   - [runtime-test.html](C:/mohyama/Documents/dev-local/jesgosupport/jesgo-plugin/test/runtime-test.html) のAPI mock（ローカルJSON読込・逐次getter再現）は維持。
-- 検証:
-  - `yarn build` / `yarn plugin:build` / `yarn plugin:build.production` で継続的にビルド確認済み。
 
